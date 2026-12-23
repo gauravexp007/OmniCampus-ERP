@@ -1,0 +1,691 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDesignatedAdminEmail(email) {
+      return email is string && email.lower() in ['fab.gaurav007@gmail.com', 'uk143918@gmail.com'];
+    }
+
+    function hasAdminApprovalNotification(userId) {
+      return exists(/databases/$(database)/documents/notifications/$(('role-req-' + userId)))
+        && ('metadata' in get(/databases/$(database)/documents/notifications/$(('role-req-' + userId))).data)
+        && get(/databases/$(database)/documents/notifications/$(('role-req-' + userId))).data.metadata is map
+        && ('requestStatus' in get(/databases/$(database)/documents/notifications/$(('role-req-' + userId))).data.metadata)
+        && get(/databases/$(database)/documents/notifications/$(('role-req-' + userId))).data.metadata.requestStatus == 'approved'
+        && ('reviewedBy' in get(/databases/$(database)/documents/notifications/$(('role-req-' + userId))).data.metadata)
+        && isDesignatedAdminEmail(get(/databases/$(database)/documents/notifications/$(('role-req-' + userId))).data.metadata.reviewedBy);
+    }
+
+    function hasAdminApprovedRoleRequest(userId) {
+      return exists(/databases/$(database)/documents/role_requests/$(userId))
+        && ('status' in get(/databases/$(database)/documents/role_requests/$(userId)).data)
+        && get(/databases/$(database)/documents/role_requests/$(userId)).data.status == 'approved'
+        && ('reviewedBy' in get(/databases/$(database)/documents/role_requests/$(userId)).data)
+        && isDesignatedAdminEmail(get(/databases/$(database)/documents/role_requests/$(userId)).data.reviewedBy);
+    }
+
+    function hasAdminApprovedFacultyProfile(userId) {
+      return exists(/databases/$(database)/documents/faculty/$(userId))
+        && ('approvalStatus' in get(/databases/$(database)/documents/faculty/$(userId)).data)
+        && get(/databases/$(database)/documents/faculty/$(userId)).data.approvalStatus == 'approved'
+        && ('approvedBy' in get(/databases/$(database)/documents/faculty/$(userId)).data)
+        && isDesignatedAdminEmail(get(/databases/$(database)/documents/faculty/$(userId)).data.approvedBy);
+    }
+
+    function hasVerifiedAdminApproval(userId) {
+      return hasAdminApprovalNotification(userId)
+        || hasAdminApprovedRoleRequest(userId)
+        || hasAdminApprovedFacultyProfile(userId);
+    }
+
+    function isFaculty() {
+      return isAuthenticated()
+        && (
+          (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && ('role' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['Faculty', 'Director']
+            && (
+              !('approvalStatus' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approvalStatus == 'approved'
+              || hasVerifiedAdminApproval(request.auth.uid)
+            )
+          )
+          || (
+            hasAdminApprovedRoleRequest(request.auth.uid)
+            && ('requestedRole' in get(/databases/$(database)/documents/role_requests/$(request.auth.uid)).data)
+            && get(/databases/$(database)/documents/role_requests/$(request.auth.uid)).data.requestedRole in ['Faculty', 'Director']
+          )
+          || hasAdminApprovedFacultyProfile(request.auth.uid)
+        );
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && (
+          isDesignatedAdminEmail(request.auth.token.email)
+          || (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin'
+          )
+        );
+    }
+
+    function isValidId(docId) {
+      return docId is string && docId.size() > 0 && docId.size() <= 128;
+    }
+
+    function isSafeSelfUserCreate(data) {
+      let requestedRole = ('role' in data) ? data.role : 'Student';
+      return requestedRole in ['Student', 'Faculty', 'Director']
+        && ('approvalStatus' in data)
+        && data.approvalStatus == 'pending';
+    }
+
+    function isSafeSelfUserUpdate(userId) {
+      let oldRole = ('role' in resource.data) ? resource.data.role : 'Student';
+      let newRole = ('role' in request.resource.data) ? request.resource.data.role : oldRole;
+      let oldStatus = ('approvalStatus' in resource.data) ? resource.data.approvalStatus : 'approved';
+      let newStatus = ('approvalStatus' in request.resource.data) ? request.resource.data.approvalStatus : oldStatus;
+      let unchangedPrivileges = (newRole == oldRole) && (newStatus == oldStatus);
+      let requestingPendingRole = (newRole in ['Student', 'Faculty', 'Director']) && (newStatus == 'pending');
+      let syncingAdminApproval = (newRole in ['Student', 'Faculty', 'Director']) && (newStatus == 'approved') && hasVerifiedAdminApproval(userId);
+      return newRole != 'Admin'
+        && (unchangedPrivileges || requestingPendingRole || syncingAdminApproval);
+    }
+
+    function isValidRoleApprovalRequest(data) {
+      return data.keys().hasAll(['id', 'uid', 'name', 'email', 'requestedRole', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'id',
+          'uid',
+          'name',
+          'email',
+          'requestedRole',
+          'department',
+          'designation',
+          'employeeId',
+          'status',
+          'authProvider',
+          'createdAt',
+          'updatedAt',
+          'reviewedAt',
+          'reviewedBy',
+          'rejectedReason'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 150
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 160
+        && data.requestedRole in ['Student', 'Faculty', 'Director']
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
+        && (!('department' in data) || (data.department is string && data.department.size() <= 150))
+        && (!('designation' in data) || (data.designation is string && data.designation.size() <= 100))
+        && (!('employeeId' in data) || (data.employeeId is string && data.employeeId.size() <= 64))
+        && (!('authProvider' in data) || data.authProvider in ['password', 'google'])
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64))
+        && (!('reviewedAt' in data) || (data.reviewedAt is string && data.reviewedAt.size() <= 64))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 160))
+        && (!('rejectedReason' in data) || (data.rejectedReason is string && data.rejectedReason.size() <= 500));
+    }
+
+    function isValidAdmissionFormConfig(data) {
+      return data.keys().hasAll(['id', 'formId', 'title', 'responderUri', 'editUri', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id',
+          'formId',
+          'title',
+          'responderUri',
+          'editUri',
+          'createdAt',
+          'updatedAt',
+          'createdByEmail',
+          'createdByUid',
+          'lastSyncedAt',
+          'totalSyncedResponses',
+          'fieldQuestionIds'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.formId is string && data.formId.size() > 0 && data.formId.size() <= 200
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.responderUri is string && data.responderUri.size() > 0 && data.responderUri.size() <= 1000
+        && data.editUri is string && data.editUri.size() > 0 && data.editUri.size() <= 1000
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64
+        && (!('createdByEmail' in data) || (data.createdByEmail is string && data.createdByEmail.size() <= 160))
+        && (!('createdByUid' in data) || (data.createdByUid is string && data.createdByUid.size() <= 128))
+        && (!('lastSyncedAt' in data) || (data.lastSyncedAt is string && data.lastSyncedAt.size() <= 64))
+        && (!('totalSyncedResponses' in data) || (data.totalSyncedResponses is number && data.totalSyncedResponses >= 0))
+        && (!('fieldQuestionIds' in data) || data.fieldQuestionIds is map);
+    }
+
+    function isValidDeletedAdmissionRecord(data) {
+      return data.keys().hasAll(['id', 'deletedAt'])
+        && data.keys().hasOnly([
+          'id',
+          'admissionId',
+          'googleFormResponseId',
+          'email',
+          'candidateName',
+          'deletedBy',
+          'deletedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.deletedAt is string && data.deletedAt.size() > 0 && data.deletedAt.size() <= 64
+        && (!('admissionId' in data) || (data.admissionId is string && data.admissionId.size() <= 128))
+        && (!('googleFormResponseId' in data) || (data.googleFormResponseId is string && data.googleFormResponseId.size() <= 200))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('candidateName' in data) || (data.candidateName is string && data.candidateName.size() <= 150))
+        && (!('deletedBy' in data) || (data.deletedBy is string && data.deletedBy.size() <= 160));
+    }
+
+    function isValidLecturePlan(data) {
+      return data.keys().hasAll(['id', 'date', 'topicName', 'status', 'facultyName', 'createdAt'])
+        && data.keys().hasOnly([
+          'id',
+          'serialNo',
+          'date',
+          'timeSlot',
+          'topicName',
+          'unit',
+          'program',
+          'courseCode',
+          'courseTitle',
+          'semester',
+          'department',
+          'status',
+          'missedReason',
+          'missedReportedAt',
+          'completedAt',
+          'facultyUid',
+          'facultyName',
+          'facultyEmail',
+          'substituteStatus',
+          'substituteRequestedAt',
+          'substituteReason',
+          'substituteFacultyUid',
+          'substituteFacultyId',
+          'substituteFacultyName',
+          'substituteFacultyEmail',
+          'substituteAcceptedAt',
+          'substituteAcknowledged',
+          'substituteAcknowledgedAt',
+          'takenByFacultyUid',
+          'takenByFacultyName',
+          'takenByFacultyEmail',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 32
+        && data.topicName is string && data.topicName.size() > 0 && data.topicName.size() <= 500
+        && data.status in ['pending', 'completed', 'missed']
+        && data.facultyName is string && data.facultyName.size() > 0 && data.facultyName.size() <= 150
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
+        && (!('serialNo' in data) || data.serialNo is number)
+        && (!('timeSlot' in data) || (data.timeSlot is string && data.timeSlot.size() <= 100))
+        && (!('unit' in data) || (data.unit is string && data.unit.size() <= 200))
+        && (!('program' in data) || (data.program is string && data.program.size() <= 150))
+        && (!('courseCode' in data) || (data.courseCode is string && data.courseCode.size() <= 64))
+        && (!('courseTitle' in data) || (data.courseTitle is string && data.courseTitle.size() <= 300))
+        && (!('semester' in data) || (data.semester is number && data.semester >= 1 && data.semester <= 12))
+        && (!('department' in data) || (data.department is string && data.department.size() <= 150))
+        && (!('missedReason' in data) || (data.missedReason is string && data.missedReason.size() <= 1000))
+        && (!('missedReportedAt' in data) || (data.missedReportedAt is string && data.missedReportedAt.size() <= 64))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 64))
+        && (!('facultyUid' in data) || (data.facultyUid is string && data.facultyUid.size() <= 128))
+        && (!('facultyEmail' in data) || (data.facultyEmail is string && data.facultyEmail.size() <= 160))
+        && (!('substituteStatus' in data) || data.substituteStatus in ['none', 'requested', 'accepted'])
+        && (!('substituteRequestedAt' in data) || (data.substituteRequestedAt is string && data.substituteRequestedAt.size() <= 64))
+        && (!('substituteReason' in data) || (data.substituteReason is string && data.substituteReason.size() <= 1000))
+        && (!('substituteFacultyUid' in data) || (data.substituteFacultyUid is string && data.substituteFacultyUid.size() <= 128))
+        && (!('substituteFacultyId' in data) || (data.substituteFacultyId is string && data.substituteFacultyId.size() <= 64))
+        && (!('substituteFacultyName' in data) || (data.substituteFacultyName is string && data.substituteFacultyName.size() <= 150))
+        && (!('substituteFacultyEmail' in data) || (data.substituteFacultyEmail is string && data.substituteFacultyEmail.size() <= 160))
+        && (!('substituteAcceptedAt' in data) || (data.substituteAcceptedAt is string && data.substituteAcceptedAt.size() <= 64))
+        && (!('substituteAcknowledged' in data) || data.substituteAcknowledged is bool)
+        && (!('substituteAcknowledgedAt' in data) || (data.substituteAcknowledgedAt is string && data.substituteAcknowledgedAt.size() <= 64))
+        && (!('takenByFacultyUid' in data) || (data.takenByFacultyUid is string && data.takenByFacultyUid.size() <= 128))
+        && (!('takenByFacultyName' in data) || (data.takenByFacultyName is string && data.takenByFacultyName.size() <= 150))
+        && (!('takenByFacultyEmail' in data) || (data.takenByFacultyEmail is string && data.takenByFacultyEmail.size() <= 160))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    // Health Check & Diagnostics
+    match /test/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Users Collection (Strict anti-self-escalation & Admin approval enforcement)
+    match /users/{userId} {
+      allow get: if isAuthenticated() && (isOwner(userId) || isAdmin() || isFaculty());
+      allow list: if isAdmin() || isFaculty();
+      allow create: if isAuthenticated()
+        && isValidId(userId)
+        && (isAdmin() || (isOwner(userId) && isSafeSelfUserCreate(request.resource.data)));
+      allow update: if isAuthenticated()
+        && isValidId(userId)
+        && (isAdmin() || (isOwner(userId) && isSafeSelfUserUpdate(userId)));
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Director & Faculty Sign-Up Access Requests (Admin-approved gate)
+    match /role_requests/{requestId} {
+      allow get: if isAuthenticated() && isValidId(requestId) && (isAdmin() || request.auth.uid == requestId);
+      allow list: if isAdmin();
+      allow create: if isAuthenticated()
+        && isValidId(requestId)
+        && isValidRoleApprovalRequest(request.resource.data)
+        && requestId == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update: if isAuthenticated()
+        && isValidId(requestId)
+        && isValidRoleApprovalRequest(request.resource.data)
+        && (
+          isAdmin()
+          || (
+            requestId == request.auth.uid
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.status == 'pending'
+          )
+        );
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // User Uploaded Files Collection (Private to uploading user; Admin can purge on account deletion)
+    match /user_files/{fileId} {
+      allow read: if isAuthenticated() && (resource.data.uploadedByUid == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated()
+        && request.resource.data.uploadedByUid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 300
+        && request.resource.data.category is string
+        && request.resource.data.category.size() <= 120;
+      allow update: if isAuthenticated() && resource.data.uploadedByUid == request.auth.uid;
+      allow delete: if isAuthenticated() && (resource.data.uploadedByUid == request.auth.uid || isAdmin());
+    }
+
+    // Students Collection
+    match /students/{studentId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Faculty Collection (Only Admin can set approvalStatus/approvedBy fields)
+    match /faculty/{facultyId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin()
+        || (
+          isAuthenticated()
+          && !('approvalStatus' in request.resource.data)
+          && !('approvedBy' in request.resource.data)
+        );
+      allow update: if isAdmin()
+        || (
+          isAuthenticated()
+          && (
+            !('approvalStatus' in request.resource.data)
+            || ('approvalStatus' in resource.data && request.resource.data.approvalStatus == resource.data.approvalStatus)
+          )
+          && (
+            !('approvedBy' in request.resource.data)
+            || ('approvedBy' in resource.data && request.resource.data.approvedBy == resource.data.approvedBy)
+          )
+        );
+      allow delete: if isAdmin() || isFaculty();
+    }
+
+    // Courses Collection
+    match /courses/{courseId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Student Attendance Collection (QR attendance records marked immutable are strictly non-editable & non-deletable)
+    match /student_attendance/{recordId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated()
+        && !recordId.matches('^qrrec__.*')
+        && !('immutable' in resource.data && resource.data.immutable == true);
+    }
+
+    // Faculty Attendance Collection
+    match /faculty_attendance/{recordId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Attendance Collection (QR audit logs are append-only; QR sessions are non-deletable)
+    match /attendance/{recordId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated()
+        && !recordId.matches('^qraudit__.*');
+      allow delete: if isAuthenticated()
+        && !recordId.matches('^qraudit__.*')
+        && !recordId.matches('^qrsess__.*');
+    }
+
+    // Timetable Slots Collection
+    match /timetable/{slotId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Exams Collection
+    match /exams/{examId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Results Collection
+    match /results/{resultId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Admissions Collection
+    match /admissions/{candidateId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Admission Google Registration Forms Config (Admin-managed)
+    match /admission_forms/{formConfigId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin()
+        && isValidId(formConfigId)
+        && isValidAdmissionFormConfig(request.resource.data);
+      allow delete: if isAdmin() && isValidId(formConfigId);
+    }
+
+    // Deleted Admissions Tombstone Registry (Admin-managed; suppresses re-fetching deleted approvals)
+    match /deleted_admissions/{tombstoneId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(tombstoneId)
+        && isValidDeletedAdmissionRecord(request.resource.data);
+      allow delete: if isAdmin() && isValidId(tombstoneId);
+    }
+
+    // Official Documents Collection
+    match /documents/{documentId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Announcements Collection
+    match /announcements/{announcementId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Financial Transactions Collection
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Library Items Collection
+    match /library/{itemId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // Hostel Occupancy Collection
+    match /hostel/{roomId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    // HR Employees Collection
+    match /employees/{employeeId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated();
+    }
+
+    function isSafeRoleRequestNotificationWrite(notificationId, data) {
+      return isAdmin()
+        || !notificationId.matches('^role-req-.*')
+        || (
+          !('metadata' in data)
+          || !(data.metadata is map)
+          || !('requestStatus' in data.metadata)
+          || data.metadata.requestStatus == 'pending'
+        );
+    }
+
+    // Notifications Collection (Non-admins cannot forge approved/rejected role-req-* records)
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated()
+        && isSafeRoleRequestNotificationWrite(notificationId, request.resource.data);
+      allow delete: if isAuthenticated()
+        && (isAdmin() || !notificationId.matches('^role-req-.*'));
+    }
+
+    function isLecturePlanOwner(data) {
+      return ('facultyUid' in data && data.facultyUid == request.auth.uid)
+        || (!('facultyUid' in data) && ('facultyEmail' in data) && data.facultyEmail == request.auth.token.email)
+        || (!('facultyUid' in data) && !('facultyEmail' in data));
+    }
+
+    function isValidSubstituteAcceptance(existingData, newData) {
+      return ('substituteStatus' in existingData)
+        && existingData.substituteStatus == 'requested'
+        && ('substituteStatus' in newData)
+        && newData.substituteStatus == 'accepted'
+        && ('substituteFacultyUid' in newData)
+        && newData.substituteFacultyUid == request.auth.uid
+        && newData.facultyName == existingData.facultyName
+        && newData.date == existingData.date
+        && newData.topicName == existingData.topicName;
+    }
+
+    function isAssignedSubstituteUpdate(existingData, newData) {
+      return ('substituteStatus' in existingData)
+        && existingData.substituteStatus == 'accepted'
+        && ('substituteFacultyUid' in existingData)
+        && existingData.substituteFacultyUid == request.auth.uid
+        && ('substituteStatus' in newData)
+        && newData.substituteStatus == 'accepted'
+        && ('substituteFacultyUid' in newData)
+        && newData.substituteFacultyUid == request.auth.uid
+        && newData.facultyName == existingData.facultyName;
+    }
+
+    // Lecture Plans Collection (Isolated per-faculty editing; Admin & Students read; Faculty can accept open replacements)
+    match /lecture_plans/{planId} {
+      allow read: if isAuthenticated();
+      allow create: if (isFaculty() || isAdmin())
+        && isValidId(planId)
+        && isValidLecturePlan(request.resource.data)
+        && (isAdmin() || !('facultyUid' in request.resource.data) || request.resource.data.facultyUid == request.auth.uid);
+      allow update: if (isFaculty() || isAdmin())
+        && isValidId(planId)
+        && isValidLecturePlan(request.resource.data)
+        && (
+          isAdmin()
+          || isLecturePlanOwner(resource.data)
+          || isValidSubstituteAcceptance(resource.data, request.resource.data)
+          || isAssignedSubstituteUpdate(resource.data, request.resource.data)
+        );
+      allow delete: if isValidId(planId)
+        && (isAdmin() || (isFaculty() && isLecturePlanOwner(resource.data)));
+    }
+
+    function isValidQrAttendanceSession(data) {
+      return data.keys().hasAll([
+          'id',
+          'timetableSlotId',
+          'facultyUid',
+          'facultyId',
+          'facultyName',
+          'courseCode',
+          'courseTitle',
+          'date',
+          'openedAtMs',
+          'submissionDeadlineMs',
+          'expiresAtMs',
+          'status',
+          'createdAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.timetableSlotId is string && data.timetableSlotId.size() > 0 && data.timetableSlotId.size() <= 128
+        && data.facultyUid is string && data.facultyUid.size() > 0 && data.facultyUid.size() <= 128
+        && data.facultyId is string && data.facultyId.size() > 0 && data.facultyId.size() <= 128
+        && data.facultyName is string && data.facultyName.size() > 0 && data.facultyName.size() <= 150
+        && data.courseCode is string && data.courseCode.size() > 0 && data.courseCode.size() <= 64
+        && data.courseTitle is string && data.courseTitle.size() > 0 && data.courseTitle.size() <= 200
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 32
+        && data.openedAtMs is number
+        && data.submissionDeadlineMs is number
+        && data.expiresAtMs is number
+        && data.status in ['accepting', 'submission_closed', 'closed']
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    function isValidQrAttendanceRecord(data) {
+      return data.keys().hasAll([
+          'id',
+          'sessionId',
+          'studentId',
+          'enrollmentNo',
+          'studentName',
+          'facultyId',
+          'courseCode',
+          'courseTitle',
+          'date',
+          'status',
+          'markedMethod',
+          'serverTimestampMs',
+          'markedAtIso',
+          'verificationSignature',
+          'immutable'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 200
+        && data.sessionId is string && data.sessionId.size() > 0 && data.sessionId.size() <= 128
+        && data.studentId is string && data.studentId.size() > 0 && data.studentId.size() <= 128
+        && data.enrollmentNo is string && data.enrollmentNo.size() > 0 && data.enrollmentNo.size() <= 64
+        && data.studentName is string && data.studentName.size() > 0 && data.studentName.size() <= 150
+        && data.facultyId is string && data.facultyId.size() > 0 && data.facultyId.size() <= 128
+        && data.courseCode is string && data.courseCode.size() > 0 && data.courseCode.size() <= 64
+        && data.courseTitle is string && data.courseTitle.size() > 0 && data.courseTitle.size() <= 200
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 32
+        && data.status in ['Present', 'Absent']
+        && data.markedMethod in ['QR_SCAN', 'AUTO_ABSENT_TIMEOUT']
+        && data.serverTimestampMs is number
+        && data.markedAtIso is string && data.markedAtIso.size() > 0 && data.markedAtIso.size() <= 64
+        && data.verificationSignature is string && data.verificationSignature.size() >= 16 && data.verificationSignature.size() <= 256
+        && data.immutable == true;
+    }
+
+    function isValidQrAuditLog(data) {
+      return data.keys().hasAll([
+          'id',
+          'sessionId',
+          'action',
+          'actorUid',
+          'actorRole',
+          'actorName',
+          'courseCode',
+          'date',
+          'details',
+          'serverTimestampMs',
+          'createdAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 160
+        && data.sessionId is string && data.sessionId.size() > 0 && data.sessionId.size() <= 128
+        && data.action in [
+          'SESSION_CREATED',
+          'STUDENT_MARKED_PRESENT',
+          'STUDENT_AUTO_MARKED_ABSENT',
+          'DUPLICATE_SCAN_BLOCKED',
+          'INVALID_OR_EXPIRED_TOKEN_BLOCKED',
+          'DEADLINE_EXPIRED_BLOCKED',
+          'UNAUTHORIZED_ATTEMPT_BLOCKED',
+          'SESSION_CLOSED'
+        ]
+        && data.actorUid is string && data.actorUid == request.auth.uid
+        && data.actorRole in ['Admin', 'Director', 'Faculty', 'Student']
+        && data.actorName is string && data.actorName.size() > 0 && data.actorName.size() <= 150
+        && data.courseCode is string && data.courseCode.size() > 0 && data.courseCode.size() <= 64
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 32
+        && data.details is string && data.details.size() > 0 && data.details.size() <= 600
+        && data.serverTimestampMs is number
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64;
+    }
+
+    // QR Attendance Sessions (Created & finalized only by Faculty/Director/Admin; read by authenticated ERP users)
+    match /qr_attendance_sessions/{sessionId} {
+      allow read: if isAuthenticated();
+      allow create: if (isFaculty() || isAdmin())
+        && isValidId(sessionId)
+        && isValidQrAttendanceSession(request.resource.data)
+        && request.resource.data.id == sessionId
+        && (isAdmin() || request.resource.data.facultyUid == request.auth.uid);
+      allow update: if (isFaculty() || isAdmin())
+        && isValidId(sessionId)
+        && isValidQrAttendanceSession(request.resource.data)
+        && request.resource.data.id == sessionId
+        && request.resource.data.facultyUid == resource.data.facultyUid
+        && request.resource.data.openedAtMs == resource.data.openedAtMs
+        && request.resource.data.submissionDeadlineMs == resource.data.submissionDeadlineMs
+        && (isAdmin() || resource.data.facultyUid == request.auth.uid);
+      allow delete: if false;
+    }
+
+    // Permanent, Immutable QR Attendance Records (Strictly non-editable & non-deletable after submission)
+    match /qr_attendance_records/{recordId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && isValidId(recordId)
+        && isValidQrAttendanceRecord(request.resource.data)
+        && request.resource.data.id == recordId
+        && (
+          (
+            request.resource.data.status == 'Present'
+            && request.resource.data.markedMethod == 'QR_SCAN'
+            && ('studentUid' in request.resource.data)
+            && request.resource.data.studentUid == request.auth.uid
+          )
+          || (
+            (isFaculty() || isAdmin())
+            && request.resource.data.status == 'Absent'
+            && request.resource.data.markedMethod == 'AUTO_ABSENT_TIMEOUT'
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    // Immutable Append-Only Audit Logs for QR Attendance
+    match /qr_attendance_audit_logs/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && isValidId(logId)
+        && isValidQrAuditLog(request.resource.data)
+        && request.resource.data.id == logId;
+      allow update, delete: if false;
+    }
+
+    // System Credentials Collection (Protected Database Storage)
+    match /system_credentials/{docId} {
+      allow read, write: if isAuthenticated()
+        && request.auth.token.email in ['fab.gaurav007@gmail.com', 'uk143918@gmail.com'];
+    }
+  }
+}

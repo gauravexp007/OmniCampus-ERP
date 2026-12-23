@@ -1,0 +1,726 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile with role, contact info and metadata",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["Admin", "Director", "Faculty", "Student"] },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "requestedRole": { "type": "string", "enum": ["Student", "Faculty", "Director"] },
+        "rejectedReason": { "type": "string" },
+        "approvedBy": { "type": "string" },
+        "approvedAt": { "type": "string" },
+        "department": { "type": "string" },
+        "program": { "type": "string" },
+        "idNumber": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "avatar": { "type": "string" },
+        "mustChangePassword": { "type": "boolean" },
+        "registrationSource": { "type": "string" },
+        "admissionId": { "type": "string" },
+        "passwordChangedAt": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["uid", "email", "name", "role"]
+    },
+    "RoleApprovalRequest": {
+      "title": "RoleApprovalRequest",
+      "description": "Admin approval request created when a user signs up for a new account",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "requestedRole": { "type": "string", "enum": ["Student", "Faculty", "Director"] },
+        "department": { "type": "string" },
+        "designation": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "authProvider": { "type": "string", "enum": ["password", "google"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" },
+        "reviewedAt": { "type": "string" },
+        "reviewedBy": { "type": "string" },
+        "rejectedReason": { "type": "string" }
+      },
+      "required": ["id", "uid", "name", "email", "requestedRole", "status", "createdAt"]
+    },
+    "UserUploadedFile": {
+      "title": "UserUploadedFile",
+      "description": "User uploaded document or media record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "title": { "type": "string" },
+        "fileType": { "type": "string" },
+        "sizeBytes": { "type": "number" },
+        "dataUrl": { "type": "string" },
+        "uploadedByUid": { "type": "string" },
+        "uploaderName": { "type": "string" },
+        "uploaderEmail": { "type": "string" },
+        "uploaderRole": { "type": "string", "enum": ["Admin", "Director", "Faculty", "Student"] },
+        "uploadedAt": { "type": "string" },
+        "category": { "type": "string" }
+      },
+      "required": ["id", "name", "uploadedByUid", "uploadedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student academic and enrollment profile",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "enrollmentNo": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "department": { "type": "string" },
+        "program": { "type": "string" },
+        "semester": { "type": "number" },
+        "cgpa": { "type": "number" },
+        "attendancePct": { "type": "number" },
+        "feeStatus": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "registrationSource": { "type": "string" },
+        "admissionId": { "type": "string" },
+        "avatar": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "enrollmentNo", "name", "department"]
+    },
+    "FacultyMember": {
+      "title": "FacultyMember",
+      "description": "Faculty staff academic profile",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "department": { "type": "string" },
+        "designation": { "type": "string" },
+        "specialization": { "type": "string" },
+        "officeRoom": { "type": "string" },
+        "phone": { "type": "string" },
+        "avatar": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "employeeId", "name", "department"]
+    },
+    "AcademicCourse": {
+      "title": "AcademicCourse",
+      "description": "Academic course curriculum",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "code": { "type": "string" },
+        "title": { "type": "string" },
+        "department": { "type": "string" },
+        "credits": { "type": "number" },
+        "facultyName": { "type": "string" },
+        "semester": { "type": "number" },
+        "syllabus": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "code", "title", "department"]
+    },
+    "StudentAttendanceRecord": {
+      "title": "StudentAttendanceRecord",
+      "description": "Student daily lecture attendance marking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "enrollmentNo": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "department": { "type": "string" },
+        "semester": { "type": "number" },
+        "date": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "status": { "type": "string", "enum": ["Present", "Absent", "Late"] },
+        "markedBy": { "type": "string" },
+        "facultyName": { "type": "string" },
+        "remarks": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "studentName", "courseCode", "date", "status"]
+    },
+    "FacultyAttendanceRecord": {
+      "title": "FacultyAttendanceRecord",
+      "description": "Faculty duty check-in record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "facultyId": { "type": "string" },
+        "facultyName": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "department": { "type": "string" },
+        "designation": { "type": "string" },
+        "date": { "type": "string" },
+        "status": { "type": "string" },
+        "checkInTime": { "type": "string" },
+        "assignedLecture": { "type": "string" },
+        "lectureRoom": { "type": "string" },
+        "leaveReason": { "type": "string" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "facultyName", "date", "status"]
+    },
+    "TimetableSlot": {
+      "title": "TimetableSlot",
+      "description": "Class timetable schedule slot",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "day": { "type": "string" },
+        "time": { "type": "string" },
+        "course": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "faculty": { "type": "string" },
+        "room": { "type": "string" },
+        "department": { "type": "string" },
+        "semester": { "type": "number" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "day", "time", "course", "department"]
+    },
+    "ExamRecord": {
+      "title": "ExamRecord",
+      "description": "Semester examination schedule record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "examDate": { "type": "string" },
+        "time": { "type": "string" },
+        "venue": { "type": "string" },
+        "hallTicketStatus": { "type": "string" },
+        "department": { "type": "string" },
+        "semester": { "type": "number" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "courseCode", "courseTitle", "examDate"]
+    },
+    "ResultRecord": {
+      "title": "ResultRecord",
+      "description": "Academic published student grades and results",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "enrollmentNo": { "type": "string" },
+        "semester": { "type": "number" },
+        "gpa": { "type": "number" },
+        "status": { "type": "string" },
+        "department": { "type": "string" },
+        "publishedDate": { "type": "string" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "studentName", "enrollmentNo", "semester"]
+    },
+    "AdmissionCandidate": {
+      "title": "AdmissionCandidate",
+      "description": "Admissions candidate application record including Google Form student registrations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "applicationNo": { "type": "string" },
+        "name": { "type": "string" },
+        "candidateName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "appliedProgram": { "type": "string" },
+        "programApplied": { "type": "string" },
+        "department": { "type": "string" },
+        "stage": { "type": "string" },
+        "entranceScore": { "type": "number" },
+        "appliedDate": { "type": "string" },
+        "assignedCounselor": { "type": "string" },
+        "source": { "type": "string", "enum": ["Manual", "Google Form"] },
+        "googleFormResponseId": { "type": "string" },
+        "enrollmentNo": { "type": "string" },
+        "studentUid": { "type": "string" },
+        "studentAccountProvisioned": { "type": "boolean" },
+        "registrationEmailStatus": { "type": "string", "enum": ["Pending", "Sent", "Failed"] },
+        "registrationEmailSentAt": { "type": "string" },
+        "registrationEmailError": { "type": "string" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "stage"]
+    },
+    "AdmissionFormConfig": {
+      "title": "AdmissionFormConfig",
+      "description": "Linked Google Registration Form metadata and field mapping used to render the Admin QR code and sync responses into Admissions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "formId": { "type": "string" },
+        "title": { "type": "string" },
+        "responderUri": { "type": "string" },
+        "editUri": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" },
+        "createdByEmail": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "lastSyncedAt": { "type": "string" },
+        "totalSyncedResponses": { "type": "number" },
+        "fieldQuestionIds": { "type": "object" }
+      },
+      "required": ["id", "formId", "title", "responderUri", "editUri", "createdAt", "updatedAt"]
+    },
+    "DeletedAdmissionRecord": {
+      "title": "DeletedAdmissionRecord",
+      "description": "Permanent tombstone record for an Admin-deleted admission approval so previously deleted students never reappear when fetching Google Form responses",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "admissionId": { "type": "string", "maxLength": 128 },
+        "googleFormResponseId": { "type": "string", "maxLength": 200 },
+        "email": { "type": "string", "maxLength": 160 },
+        "candidateName": { "type": "string", "maxLength": 150 },
+        "deletedBy": { "type": "string", "maxLength": 160 },
+        "deletedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "deletedAt"]
+    },
+    "DocumentRecord": {
+      "title": "DocumentRecord",
+      "description": "Official institutional certificates and academic documents (assignments, syllabus, notes, sessional, year plan)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string" },
+        "categoryGroup": { "type": "string", "enum": ["official", "academic"] },
+        "requester": { "type": "string" },
+        "issuedDate": { "type": "string" },
+        "verifiedBy": { "type": "string" },
+        "digitalSealHash": { "type": "string" },
+        "status": { "type": "string" },
+        "targetAudience": {
+          "type": "string",
+          "enum": ["All Students", "Specific Student", "All Faculty", "Specific Faculty"]
+        },
+        "targetRecipientUid": { "type": "string" },
+        "targetRecipientId": { "type": "string" },
+        "targetRecipientEmail": { "type": "string" },
+        "issuedByRole": { "type": "string", "enum": ["Admin", "Director", "Faculty", "Student"] },
+        "issuedByName": { "type": "string" },
+        "subjectCode": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "department": { "type": "string" },
+        "semester": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "description": { "type": "string" },
+        "fileSizeBytes": { "type": "number" },
+        "fileType": { "type": "string" },
+        "fileDataUrl": { "type": "string" },
+        "fileName": { "type": "string" },
+        "uploadedByUid": { "type": "string" },
+        "uploadedByRole": { "type": "string", "enum": ["Admin", "Director", "Faculty", "Student"] },
+        "facultyId": { "type": "string" },
+        "facultyName": { "type": "string" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "title", "type", "requester"]
+    },
+    "AnnouncementItem": {
+      "title": "AnnouncementItem",
+      "description": "Campus announcements and bulletins",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "category": { "type": "string" },
+        "author": { "type": "string" },
+        "date": { "type": "string" },
+        "priority": { "type": "string" },
+        "targetAudience": { "type": "string" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "title", "content", "date"]
+    },
+    "FinancialTransaction": {
+      "title": "FinancialTransaction",
+      "description": "Tuition fee payment and transactions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "enrollmentNo": { "type": "string" },
+        "semester": { "type": "number" },
+        "amount": { "type": "number" },
+        "type": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string" },
+        "date": { "type": "string" },
+        "paymentMode": { "type": "string" },
+        "receiptNo": { "type": "string" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "amount", "status", "date"]
+    },
+    "LibraryItem": {
+      "title": "LibraryItem",
+      "description": "University library catalog book item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "isbn": { "type": "string" },
+        "title": { "type": "string" },
+        "author": { "type": "string" },
+        "department": { "type": "string" },
+        "totalCopies": { "type": "number" },
+        "availableCopies": { "type": "number" },
+        "shelfLocation": { "type": "string" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "title", "author"]
+    },
+    "HostelOccupancy": {
+      "title": "HostelOccupancy",
+      "description": "Hostel room occupancy record",
+      "type": "object",
+      "properties": {
+        "block": { "type": "string" },
+        "roomNo": { "type": "string" },
+        "capacity": { "type": "number" },
+        "occupied": { "type": "number" },
+        "gender": { "type": "string" },
+        "status": { "type": "string" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["block", "roomNo", "capacity", "occupied"]
+    },
+    "HREmployee": {
+      "title": "HREmployee",
+      "description": "HR staff employee record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "employeeCode": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "department": { "type": "string" },
+        "role": { "type": "string" },
+        "salary": { "type": "number" },
+        "joinDate": { "type": "string" },
+        "status": { "type": "string" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "name", "employeeCode", "department"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User notification alert",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "recipientRole": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "title": { "type": "string" },
+        "desc": { "type": "string" },
+        "time": { "type": "string" },
+        "read": { "type": "boolean" },
+        "type": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "createdByUid": { "type": "string" }
+      },
+      "required": ["id", "title", "desc"]
+    },
+    "LecturePlanItem": {
+      "title": "LecturePlanItem",
+      "description": "Faculty-managed lecture plan entry with date, time slot, topic, completion tick, missed reason, substitute cover requests, acknowledgements, and faculty delivery tracking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "serialNo": { "type": "number" },
+        "date": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "topicName": { "type": "string" },
+        "unit": { "type": "string" },
+        "program": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "semester": { "type": "number" },
+        "department": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "completed", "missed"] },
+        "missedReason": { "type": "string" },
+        "missedReportedAt": { "type": "string" },
+        "completedAt": { "type": "string" },
+        "facultyUid": { "type": "string" },
+        "facultyName": { "type": "string" },
+        "facultyEmail": { "type": "string" },
+        "substituteStatus": { "type": "string", "enum": ["none", "requested", "accepted"] },
+        "substituteRequestedAt": { "type": "string" },
+        "substituteReason": { "type": "string" },
+        "substituteFacultyUid": { "type": "string" },
+        "substituteFacultyId": { "type": "string" },
+        "substituteFacultyName": { "type": "string" },
+        "substituteFacultyEmail": { "type": "string" },
+        "substituteAcceptedAt": { "type": "string" },
+        "substituteAcknowledged": { "type": "boolean" },
+        "substituteAcknowledgedAt": { "type": "string" },
+        "takenByFacultyUid": { "type": "string" },
+        "takenByFacultyName": { "type": "string" },
+        "takenByFacultyEmail": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "date", "topicName", "status", "facultyName", "createdAt"]
+    },
+    "QRAttendanceSession": {
+      "title": "QRAttendanceSession",
+      "description": "Live dynamic QR attendance session linked to a faculty timetable lecture",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timetableSlotId": { "type": "string" },
+        "facultyUid": { "type": "string" },
+        "facultyId": { "type": "string" },
+        "facultyName": { "type": "string" },
+        "facultyEmail": { "type": "string" },
+        "department": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "program": { "type": "string" },
+        "semester": { "type": "number" },
+        "batch": { "type": "string" },
+        "room": { "type": "string" },
+        "day": { "type": "string" },
+        "date": { "type": "string" },
+        "scheduledTimeRange": { "type": "string" },
+        "scheduledStartTime": { "type": "string" },
+        "scheduledEndTime": { "type": "string" },
+        "openedAtMs": { "type": "number" },
+        "submissionDeadlineMs": { "type": "number" },
+        "expiresAtMs": { "type": "number" },
+        "closedAtMs": { "type": "number" },
+        "status": { "type": "string", "enum": ["accepting", "submission_closed", "closed"] },
+        "autoAbsentsFinalized": { "type": "boolean" },
+        "eligibleStudents": { "type": "array" },
+        "eligibleCount": { "type": "number" },
+        "presentCount": { "type": "number" },
+        "absentCount": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": [
+        "id",
+        "timetableSlotId",
+        "facultyUid",
+        "facultyId",
+        "facultyName",
+        "courseCode",
+        "courseTitle",
+        "date",
+        "openedAtMs",
+        "submissionDeadlineMs",
+        "expiresAtMs",
+        "status",
+        "createdAt"
+      ]
+    },
+    "QRAttendanceRecord": {
+      "title": "QRAttendanceRecord",
+      "description": "Permanent, immutable QR-verified attendance record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "timetableSlotId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentUid": { "type": "string" },
+        "enrollmentNo": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentEmail": { "type": "string" },
+        "facultyId": { "type": "string" },
+        "facultyUid": { "type": "string" },
+        "facultyName": { "type": "string" },
+        "department": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "lectureLabel": { "type": "string" },
+        "program": { "type": "string" },
+        "semester": { "type": "number" },
+        "batch": { "type": "string" },
+        "room": { "type": "string" },
+        "date": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "status": { "type": "string", "enum": ["Present", "Absent"] },
+        "markedMethod": { "type": "string", "enum": ["QR_SCAN", "AUTO_ABSENT_TIMEOUT"] },
+        "serverTimestampMs": { "type": "number" },
+        "markedAtIso": { "type": "string" },
+        "tokenWindowIndex": { "type": "number" },
+        "verificationSignature": { "type": "string" },
+        "immutable": { "type": "boolean" }
+      },
+      "required": [
+        "id",
+        "sessionId",
+        "studentId",
+        "enrollmentNo",
+        "studentName",
+        "facultyId",
+        "courseCode",
+        "courseTitle",
+        "date",
+        "status",
+        "markedMethod",
+        "serverTimestampMs",
+        "markedAtIso",
+        "verificationSignature",
+        "immutable"
+      ]
+    },
+    "QRAttendanceAuditLog": {
+      "title": "QRAttendanceAuditLog",
+      "description": "Append-only immutable audit log for QR attendance sessions and security events",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "action": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorRole": { "type": "string", "enum": ["Admin", "Director", "Faculty", "Student"] },
+        "actorName": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "targetStudentId": { "type": "string" },
+        "targetEnrollmentNo": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "department": { "type": "string" },
+        "date": { "type": "string" },
+        "details": { "type": "string" },
+        "serverTimestampMs": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "sessionId", "action", "actorUid", "actorRole", "actorName", "courseCode", "date", "details", "serverTimestampMs", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Profiles for registered application users"
+    },
+    "/role_requests/{requestId}": {
+      "schema": "RoleApprovalRequest",
+      "description": "Pending and reviewed Director/Faculty/Student signup access requests for Admin approval"
+    },
+    "/user_files/{fileId}": {
+      "schema": "UserUploadedFile",
+      "description": "Uploaded documents, receipts, course materials and files"
+    },
+    "/students/{studentId}": {
+      "schema": "Student",
+      "description": "Student master records"
+    },
+    "/faculty/{facultyId}": {
+      "schema": "FacultyMember",
+      "description": "Faculty academic staff records"
+    },
+    "/courses/{courseId}": {
+      "schema": "AcademicCourse",
+      "description": "Academic course curriculum records"
+    },
+    "/student_attendance/{recordId}": {
+      "schema": "StudentAttendanceRecord",
+      "description": "Student daily attendance markings"
+    },
+    "/faculty_attendance/{recordId}": {
+      "schema": "FacultyAttendanceRecord",
+      "description": "Faculty duty check-in records"
+    },
+    "/timetable/{slotId}": {
+      "schema": "TimetableSlot",
+      "description": "Class timetable schedule slots"
+    },
+    "/exams/{examId}": {
+      "schema": "ExamRecord",
+      "description": "Semester examination schedules"
+    },
+    "/results/{resultId}": {
+      "schema": "ResultRecord",
+      "description": "Student published results and grades"
+    },
+    "/admissions/{candidateId}": {
+      "schema": "AdmissionCandidate",
+      "description": "Admissions candidate applications"
+    },
+    "/admission_forms/{formConfigId}": {
+      "schema": "AdmissionFormConfig",
+      "description": "Admin-managed Google Registration Form metadata and QR code target URL"
+    },
+    "/deleted_admissions/{tombstoneId}": {
+      "schema": "DeletedAdmissionRecord",
+      "description": "Tombstone records of Admin-deleted student admissions used to suppress re-importing deleted students during Google Form fetches"
+    },
+    "/documents/{documentId}": {
+      "schema": "DocumentRecord",
+      "description": "Official documents, certificates and letters"
+    },
+    "/announcements/{announcementId}": {
+      "schema": "AnnouncementItem",
+      "description": "Campus announcements and bulletins"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "FinancialTransaction",
+      "description": "Tuition fees and transactions"
+    },
+    "/library/{itemId}": {
+      "schema": "LibraryItem",
+      "description": "Library book catalog items"
+    },
+    "/hostel/{roomId}": {
+      "schema": "HostelOccupancy",
+      "description": "Hostel room occupancy and beds"
+    },
+    "/employees/{employeeId}": {
+      "schema": "HREmployee",
+      "description": "HR staff records"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "AppNotification",
+      "description": "User notifications"
+    },
+    "/lecture_plans/{planId}": {
+      "schema": "LecturePlanItem",
+      "description": "Lecture plan schedule with completion status and missed lecture reasons sent to Admin"
+    },
+    "/qr_attendance_sessions/{sessionId}": {
+      "schema": "QRAttendanceSession",
+      "description": "Dynamic QR attendance sessions opened by faculty for scheduled timetable lectures"
+    },
+    "/qr_attendance_records/{recordId}": {
+      "schema": "QRAttendanceRecord",
+      "description": "Permanent, immutable QR-verified attendance records"
+    },
+    "/qr_attendance_audit_logs/{logId}": {
+      "schema": "QRAttendanceAuditLog",
+      "description": "Immutable append-only audit logs for QR attendance activity and blocked attempts"
+    }
+  }
+}
